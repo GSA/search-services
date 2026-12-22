@@ -6,7 +6,7 @@ version: 2.1
 jobs:
   test:
     docker:
-      - image: cimg/base:stable
+      - image: cimg/base:stable@sha256:35e5e29930ab565475a4f2aa9b4124998ed67dbc7b0e2dd5f420a4189d08d0d2
 
     working_directory: ~/workspace/search-services
 
@@ -74,8 +74,31 @@ jobs:
               -wait-retry-interval 5s \
               -timeout 180s
 
+  checkov-scan:
+    docker:
+      - image: bridgecrew/checkov:3.4.15@sha256:acd111fb24e3d81856817aa2fbd113f39f0d40fcc895fb7670e5421731a053bc
+    resource_class: small
+    steps:
+      - checkout
+      - run:
+          name: Run Checkov scan
+          command: |
+            mkdir -p /tmp/checkov
+            checkov -d . \
+              --framework circleci_pipelines secrets \
+              --enable-secret-scan-all-files \
+              --skip-download \
+              --compact \
+              -o cli -o junitxml \
+              --output-file-path console,/tmp/checkov/checkov.xml
+      - store_test_results:
+          path: /tmp/checkov
+
 # https://circleci.com/docs/2.0/configuration-reference/#workflows
 workflows:
   build_and_test:
     jobs:
       - test
+  security-checks:
+    jobs:
+      - checkov-scan
